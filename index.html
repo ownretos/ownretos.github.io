@@ -163,7 +163,6 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px var(--c),0 0 0 6px 
 .demo{background:var(--n);color:var(--c);text-align:center;font-size:13px;font-weight:600;padding:6px 10px}
 .loading{padding:60px 0;text-align:center;font-weight:800}
 .muted{opacity:.85}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
@@ -421,7 +420,7 @@ function delBtn(id){ return `<button class="del" data-del="${esc(id)}" aria-labe
 function renderReto(id,keep){
   const reto = DATA.retos.find(r=>String(r.id)===String(id));
   if(!reto){ CUR=""; renderHome(keep); return; }
-  $("#fab").hidden = false;
+  $("#fab").hidden = !isAdmin();
   $("#fab").textContent = "+ Añadir resultado";
   $("#fab").onclick = ()=>openResult(reto.id, CAT);
   const rk = ranking(reto, CAT);
