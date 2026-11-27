@@ -63,6 +63,18 @@ header{position:sticky;top:0;z-index:20;background:var(--c);border-bottom:3px so
 .cat.on{box-shadow:0 0 0 4px var(--c),0 0 0 8px var(--n)}
 .cat.on::after{content:"✓";position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;background:var(--c);color:var(--n);display:grid;place-items:center;font-weight:800;font-size:18px}
 .cathead{margin-top:22px;font-size:clamp(30px,9vw,46px)}
+.coach{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;border:3px solid var(--n);border-radius:14px;padding:12px 14px;background:var(--c);font-weight:800;font-size:16px;cursor:pointer;text-align:left}
+.coach small{display:block;font-weight:600;font-size:12px;margin-top:2px}
+.coach .box{flex:none;width:24px;height:24px;border:3px solid var(--n);border-radius:6px;display:grid;place-items:center}
+.coach.on{background:var(--n);color:var(--c)}
+.coach.on .box{border-color:var(--c);background:var(--c)}
+.coach.on .box::after{content:"✓";color:var(--n);font-size:15px}
+.coaches{margin:10px 0 30px;border:3px solid var(--n);border-radius:22px;padding:16px 16px 6px}
+.coaches h3{font-size:clamp(26px,7vw,36px)}
+.coaches p{font-size:13px;font-weight:600;margin:4px 0 6px}
+.coaches .row{grid-template-columns:44px 1fr auto auto;border-bottom:2px dashed var(--n)}
+.coaches .row:last-child{border-bottom:0}
+.coaches .n{font-size:20px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .seg button{border:3px solid var(--n);border-radius:14px;padding:12px;font-weight:800;font-size:16px;background:var(--c);cursor:pointer}
 .seg button.on{background:var(--n);color:var(--c)}
@@ -176,6 +188,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px var(--c),0 0 0 6px 
   <div class="seg" id="rCat"><button type="button" data-cat="chicas">Chicas</button><button type="button" data-cat="chicos">Chicos</button></div>
   <label for="rName">Nombre</label>
   <input id="rName" autocomplete="off" placeholder="Nombre y apellido">
+  <button type="button" class="coach" id="rCoach" aria-pressed="false"><span class="box"></span><span>Es entrenador/a<small>Sale aparte, sin ocupar puesto en el ranking</small></span></button>
   <div id="rTimeBox">
     <label>Tiempo</label>
     <div class="time3">
@@ -296,6 +309,7 @@ function demoSeed(){
       {id:"a5",retoId:"r1",nombre:"Joan P.",valor:245,fecha:"2026-11-24",categoria:"chicos"},
       {id:"a10",retoId:"r1",nombre:"Marta V.",valor:226.3,fecha:"2026-11-24",categoria:"chicas"},
       {id:"a11",retoId:"r1",nombre:"Elena R.",valor:240.1,fecha:"2026-11-25",categoria:"chicas"},
+      {id:"a12",retoId:"r1",nombre:"Paco Montero",valor:201.5,fecha:"2026-11-26",categoria:"chicos",entrenador:true},
       {id:"a6",retoId:"r2",nombre:"Sergio L.",valor:412,fecha:"2026-11-20",categoria:"chicos"},
       {id:"a7",retoId:"r2",nombre:"Marta V.",valor:438.5,fecha:"2026-11-21",categoria:"chicas"},
       {id:"a8",retoId:"r3",nombre:"Dani S.",valor:24,fecha:"2026-11-22",categoria:"chicos"},
@@ -339,10 +353,11 @@ async function api(accion, payload, clave){
 
 /* ---------- ranking ---------- */
 const catOf = x => x.categoria==="chicos" ? "chicos" : "chicas";
-function ranking(reto, cat){
+const isCoach = x => x.entrenador===true || /^(s[ií]|true|1)$/i.test(String(x.entrenador||"").trim());
+function ranking(reto, cat, coaches){
   const asc = reto.tipo === "tiempo";
   const best = new Map();
-  DATA.resultados.filter(x=>String(x.retoId)===String(reto.id) && (!cat || catOf(x)===cat)).forEach(x=>{
+  DATA.resultados.filter(x=>String(x.retoId)===String(reto.id) && (!cat || catOf(x)===cat) && (coaches ? isCoach(x) : !isCoach(x))).forEach(x=>{
     const key = catOf(x)+"|"+String(x.nombre).trim().toLowerCase();
     const v = Number(x.valor); if(!isFinite(v)) return;
     const cur = best.get(key);
@@ -410,6 +425,7 @@ function renderReto(id,keep){
   $("#fab").textContent = "+ Añadir resultado";
   $("#fab").onclick = ()=>openResult(reto.id, CAT);
   const rk = ranking(reto, CAT);
+  const coachList = ranking(reto, CAT, true);
   const nA = ranking(reto,"chicas").length, nO = ranking(reto,"chicos").length;
   const catCard = (c, n) => { const img = safeImg(c==="chicas" ? reto.imagenChicas : reto.imagenChicos);
     return `<button class="cat ${CAT===c?"on":""}" type="button" data-cat-tab="${c}" aria-pressed="${CAT===c}">${img?`<img src="${esc(img)}" alt="">`:catArt(c)}<span class="lbl"><b class="display">${c==="chicas"?"Chicas":"Chicos"}</b><small>${n} ${n===1?"persona":"personas"}</small></span></button>`; };
@@ -442,6 +458,9 @@ function renderReto(id,keep){
     </section>`:""}
     ${rest.length ? `<section class="list">${rest.map((x,i)=>`
       <div class="row"><span class="n">${i+4}</span><span class="who">${esc(x.nombre)}${x.fecha?`<small>${esc(String(x.fecha).slice(0,10).split("-").reverse().join("/"))}</small>`:""}</span><span class="t">${esc(fmtVal(reto,x.valor))}</span>${delBtn(x.id)}</div>`).join("")}</section>`:""}
+    ${coachList.length ? `<section class="coaches"><h3 class="display">Entrenador${CAT==="chicas"?"as":"es"}</h3><p>Fuera de concurso: su marca no cuenta en el ranking de clientes.</p>${coachList.map(x=>{
+      const pos = rk.filter(c=> reto.tipo==="tiempo" ? c.valor < x.valor : c.valor > x.valor).length + 1;
+      return `<div class="row"><span class="n">EP</span><span class="who">${esc(x.nombre)}<small>Estaría ${pos}º · ${esc(String(x.fecha||"").slice(0,10).split("-").reverse().join("/"))}</small></span><span class="t">${esc(fmtVal(reto,x.valor))}</span>${delBtn(x.id)}</div>`; }).join("")}</section>` : ""}
     <div style="height:90px"></div>`;
   if(!keep) window.scrollTo(0,0);
 }
@@ -501,11 +520,14 @@ function updateResultFields(){
   $("#rTimeBox").hidden = !isT; $("#rNumBox").hidden = isT;
   if(reto && !isT) $("#rNumLabel").textContent = "Resultado" + (reto.unidad?` (${reto.unidad})`:"");
 }
+let RCOACH = false;
+function setCoach(v){ RCOACH = v; $("#rCoach").classList.toggle("on", v); $("#rCoach").setAttribute("aria-pressed", String(v)); }
+$("#rCoach").onclick = ()=> setCoach(!RCOACH);
 let RCAT = "chicas";
 function setRCat(c){ RCAT = c; document.querySelectorAll("#rCat button").forEach(b=>b.classList.toggle("on", b.dataset.cat===c)); }
 document.querySelectorAll("#rCat button").forEach(b=> b.onclick = ()=>setRCat(b.dataset.cat));
 function openResult(retoId, cat){
-  setRCat(cat || CAT);
+  setRCat(cat || CAT); setCoach(false);
   $("#rReto").innerHTML = DATA.retos.map(r=>`<option value="${esc(r.id)}">${esc(r.nombre)}</option>`).join("");
   $("#rReto").value = retoId;
   ["#rName","#rH","#rM","#rS","#rNum"].forEach(s=>$(s).value="");
@@ -530,12 +552,12 @@ $("#rSave").onclick = async ()=>{
   const pw = pwFrom("#rPw"); if(!pw) return showErr("#rErr","Escribe la contraseña");
   $("#rSave").disabled = true;
   try{
-    const r = await api("addResultado", {retoId:reto.id, nombre, valor, categoria:RCAT}, pw);
+    const r = await api("addResultado", {retoId:reto.id, nombre, valor, categoria:RCAT, entrenador:RCOACH}, pw);
     if(!r.ok) return showErr("#rErr", r.error||"No se pudo guardar");
     store.set("ownretos_pw", pw); syncAdmin();
     CAT = RCAT; closeModals(); await load(); go(reto.id);
     const pos = ranking(reto, RCAT).findIndex(x=>x.nombre.trim().toLowerCase()===nombre.toLowerCase())+1;
-    toast(pos===1 ? `👑 ¡${nombre} pasa a liderar!` : `Guardado · ${nombre} va ${pos}º`);
+    if(RCOACH) toast(`Guardado · ${nombre} sale como entrenador/a, fuera del ranking`); else toast(pos===1 ? `👑 ¡${nombre} pasa a liderar!` : `Guardado · ${nombre} va ${pos}º`);
   }catch(e){ showErr("#rErr","No se pudo conectar. Inténtalo de nuevo."); }
   finally{ $("#rSave").disabled = false; }
 };
