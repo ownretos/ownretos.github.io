@@ -216,10 +216,15 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px var(--c),0 0 0 6px 
   <input id="tName" placeholder="Ej. 1000 m remo">
   <label for="tDesc">Descripción corta</label>
   <input id="tDesc" placeholder="Ej. Lo más rápido posible">
-  <label for="tType">Se gana con…</label>
+  <label for="tType">Qué se mide</label>
   <select id="tType">
-    <option value="tiempo">Menos tiempo</option>
-    <option value="mas">Más cantidad (reps, kg, metros…)</option>
+    <option value="tiempo">Tiempo</option>
+    <option value="mas">Cantidad (reps, kg, metros…)</option>
+  </select>
+  <label for="tOrden">Orden del ranking</label>
+  <select id="tOrden">
+    <option value="asc">De menor a mayor (gana el menor)</option>
+    <option value="desc">De mayor a menor (gana el mayor)</option>
   </select>
   <div id="tUnitBox" hidden>
     <label for="tUnit">Unidad</label>
@@ -351,10 +356,17 @@ async function api(accion, payload, clave){
 }
 
 /* ---------- ranking ---------- */
+/* Orden del ranking: el que elija el admin en cada reto; si no hay, tiempo = menor gana, cantidad = mayor gana */
+const ordenDe = reto => reto.orden==="asc" || reto.orden==="desc" ? reto.orden : (reto.tipo==="tiempo" ? "asc" : "desc");
+function reglaTxt(reto){
+  const asc = ordenDe(reto)==="asc";
+  if(reto.tipo==="tiempo") return asc ? "Gana el menor tiempo" : "Gana el mayor tiempo";
+  return asc ? "Gana quien hace menos" : "Gana quien hace más";
+}
 const catOf = x => x.categoria==="chicos" ? "chicos" : "chicas";
 const isCoach = x => x.entrenador===true || /^(s[ií]|true|1)$/i.test(String(x.entrenador||"").trim());
 function ranking(reto, cat, coaches){
-  const asc = reto.tipo === "tiempo";
+  const asc = ordenDe(reto) === "asc";
   const best = new Map();
   DATA.resultados.filter(x=>String(x.retoId)===String(reto.id) && (!cat || catOf(x)===cat) && (coaches ? isCoach(x) : !isCoach(x))).forEach(x=>{
     const key = catOf(x)+"|"+String(x.nombre).trim().toLowerCase();
@@ -435,7 +447,7 @@ function renderReto(id,keep){
     <div class="back"><button class="iconbtn" type="button" data-go="">← Retos</button></div>
     <h1 class="display rtitle">${esc(reto.nombre)}</h1>
     ${reto.descripcion?`<p class="rdesc">${esc(reto.descripcion)}</p>`:""}
-    <div class="stats"><span class="pill">${reto.tipo==="tiempo"?"Gana el más rápido":"Gana quien hace más"}</span><button class="editimg" type="button" data-editimg="${esc(reto.id)}">Imágenes</button><button class="delreto" type="button" data-delreto="${esc(reto.id)}">Borrar reto</button></div>
+    <div class="stats"><span class="pill">${esc(reglaTxt(reto))}</span>${(DEMO || "orden" in reto) ? `<button class="editimg" type="button" data-orden="${esc(reto.id)}">⇅ ${ordenDe(reto)==="asc"?"Poner de mayor a menor":"Poner de menor a mayor"}</button>` : ""}<button class="editimg" type="button" data-editimg="${esc(reto.id)}">Imágenes</button><button class="delreto" type="button" data-delreto="${esc(reto.id)}">Borrar reto</button></div>
     <section class="cats">${catCard("chicas",nA)}${catCard("chicos",nO)}</section>
     <h2 class="display cathead">Ranking ${CAT==="chicas"?"chicas":"chicos"}</h2>
     ${p1 ? `
@@ -458,7 +470,7 @@ function renderReto(id,keep){
     ${rest.length ? `<section class="list">${rest.map((x,i)=>`
       <div class="row"><span class="n">${i+4}</span><span class="who">${esc(x.nombre)}${x.fecha?`<small>${esc(String(x.fecha).slice(0,10).split("-").reverse().join("/"))}</small>`:""}</span><span class="t">${esc(fmtVal(reto,x.valor))}</span>${delBtn(x.id)}</div>`).join("")}</section>`:""}
     ${coachList.length ? `<section class="coaches"><h3 class="display">Entrenador${CAT==="chicas"?"as":"es"}</h3><p>Fuera de concurso: su marca no cuenta en el ranking de clientes.</p>${coachList.map(x=>{
-      const pos = rk.filter(c=> reto.tipo==="tiempo" ? c.valor < x.valor : c.valor > x.valor).length + 1;
+      const pos = rk.filter(c=> ordenDe(reto)==="asc" ? c.valor < x.valor : c.valor > x.valor).length + 1;
       return `<div class="row"><span class="n">EP</span><span class="who">${esc(x.nombre)}<small>Estaría ${pos}º · ${esc(String(x.fecha||"").slice(0,10).split("-").reverse().join("/"))}</small></span><span class="t">${esc(fmtVal(reto,x.valor))}</span>${delBtn(x.id)}</div>`; }).join("")}</section>` : ""}
     <div style="height:90px"></div>`;
   if(!keep) window.scrollTo(0,0);
@@ -596,11 +608,11 @@ async function uploadSlots(prefix, pw){
 
 /* ---------- nuevo reto ---------- */
 function openReto(){
-  ["#tName","#tDesc","#tUnit"].forEach(s=>$(s).value=""); $("#tType").value="tiempo"; $("#tUnitBox").hidden=true;
+  ["#tName","#tDesc","#tUnit"].forEach(s=>$(s).value=""); $("#tType").value="tiempo"; $("#tOrden").value="asc"; $("#tUnitBox").hidden=true;
   imgFields("#tImgs","t",null);
   syncAdmin(); openModal("#mReto"); setTimeout(()=>$("#tName").focus(),50);
 }
-$("#tType").onchange = ()=> $("#tUnitBox").hidden = $("#tType").value==="tiempo";
+$("#tType").onchange = ()=>{ $("#tUnitBox").hidden = $("#tType").value==="tiempo"; $("#tOrden").value = $("#tType").value==="tiempo" ? "asc" : "desc"; };
 $("#tSave").onclick = async ()=>{
   const nombre = $("#tName").value.trim().slice(0,40);
   if(!nombre) return showErr("#tErr","Falta el nombre del reto");
@@ -609,7 +621,7 @@ $("#tSave").onclick = async ()=>{
   try{
     $("#tSave").textContent = "Subiendo…";
     const imgs = await uploadSlots("t", pw);
-    const r = await api("addReto", {nombre, descripcion:$("#tDesc").value.trim().slice(0,80), tipo:$("#tType").value, unidad:$("#tUnit").value.trim().slice(0,12), ...imgs}, pw);
+    const r = await api("addReto", {nombre, descripcion:$("#tDesc").value.trim().slice(0,80), tipo:$("#tType").value, orden:$("#tOrden").value, unidad:$("#tUnit").value.trim().slice(0,12), ...imgs}, pw);
     if(!r.ok) return showErr("#tErr", r.error||"No se pudo crear");
     store.set("ownretos_pw", pw); syncAdmin(); closeModals(); await load(); route(); toast("Reto creado");
   }catch(e){ showErr("#tErr", e.message && !/fetch/i.test(e.message) ? e.message : "No se pudo conectar. Inténtalo de nuevo."); }
@@ -635,6 +647,20 @@ $("#eSave").onclick = async ()=>{
   }catch(e){ showErr("#eErr", e.message && !/fetch/i.test(e.message) ? e.message : "No se pudo conectar. Inténtalo de nuevo."); }
   finally{ $("#eSave").disabled = false; $("#eSave").textContent = "Guardar"; }
 };
+
+/* ---------- cambiar el orden del ranking (solo admin) ---------- */
+app.addEventListener("click", async e=>{
+  const b = e.target.closest("[data-orden]"); if(!b) return;
+  const reto = DATA.retos.find(r=>String(r.id)===b.dataset.orden); if(!reto) return;
+  const nuevo = ordenDe(reto)==="asc" ? "desc" : "asc";
+  b.disabled = true;
+  try{
+    const r = await api("updReto", {id:reto.id, orden:nuevo}, store.get("ownretos_pw"));
+    if(!r.ok){ toast(r.error||"No se pudo cambiar"); b.disabled=false; return; }
+    reto.orden = nuevo; await load(); route(true);
+    toast(nuevo==="asc" ? "Ranking de menor a mayor" : "Ranking de mayor a menor");
+  }catch(err){ toast("No se pudo conectar"); b.disabled=false; }
+});
 
 /* ---------- borrar ---------- */
 app.addEventListener("click", async e=>{
