@@ -657,7 +657,10 @@ app.addEventListener("click", async e=>{
   try{
     const r = await api("updReto", {id:reto.id, orden:nuevo}, store.get("ownretos_pw"));
     if(!r.ok){ toast(r.error||"No se pudo cambiar"); b.disabled=false; return; }
-    reto.orden = nuevo; await load(); route(true);
+    await load();
+    const fresco = DATA.retos.find(x=>String(x.id)===String(reto.id));
+    if(fresco && fresco.orden!==nuevo) fresco.orden = nuevo; // el servidor puede tardar unos segundos en devolver el cambio
+    route(true);
     toast(nuevo==="asc" ? "Ranking de menor a mayor" : "Ranking de mayor a menor");
   }catch(err){ toast("No se pudo conectar"); b.disabled=false; }
 });
